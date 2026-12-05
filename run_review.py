@@ -1,4 +1,4 @@
-"""Read the proposed change and run `schemasafe github-report` (read-only, synthetic fixtures)."""
+"""Review a schema proposal using explicit fixtures or an authenticated export."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+from export_review import ReviewError, analyse_export, comment_markdown, publish
 
 ENGINES = {"mongodb", "couchdb", "cassandra"}
 
@@ -30,13 +32,30 @@ def main() -> int:
         )
         return 2
     pr_number = os.environ.get("INPUT_PR_NUMBER", "").strip()
-    if not pr_number:
+    if not pr_number.isascii() or not pr_number.isdecimal():
         print("::error::No hay pull request: usa la Action en un evento pull_request o pasa pr-number.")
         return 2
     dry_run = os.environ.get("INPUT_DRY_RUN", "").strip().lower() == "true"
     if not dry_run and not os.environ.get("GITHUB_TOKEN"):
         print("::error::Falta el token. Deja github-token en su valor por defecto (GITHUB_TOKEN).")
         return 2
+
+    export_file = os.environ.get("INPUT_EXPORT_FILE", "").strip()
+    if export_file:
+        token = os.environ.get("SCHEMASAFE_API_TOKEN", "").strip()
+        if not token:
+            print("::error::Una exportación requiere un acceso válido a SchemaSafe.")
+            return 2
+        try:
+            report = analyse_export(change, export_file, token)
+            body = comment_markdown(report)
+            print(body)
+            if not dry_run:
+                publish(body, pr_number, os.environ["GITHUB_TOKEN"])
+        except ReviewError as error:
+            print(f"::error::{error}")
+            return 1
+        return 0
 
     command = [
         "schemasafe", "github-report",

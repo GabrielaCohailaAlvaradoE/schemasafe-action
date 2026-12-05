@@ -3,7 +3,7 @@
 Revisa en **solo lectura** el riesgo de un cambio de esquema en MongoDB, CouchDB o Cassandra y lo publica como comentario en el pull request. Si el riesgo es **CRÍTICO**, abre o actualiza una issue.
 
 - **Sin tokens que crear:** usa el `GITHUB_TOKEN` que GitHub genera solo en cada ejecución.
-- **Sin cuentas ni servidores:** instala el CLI [`schemasafe` de PyPI](https://pypi.org/project/schemasafe/) y analiza datos sintéticos (procedencia `fixture`).
+- **Modo fixture sin cuenta:** instala el CLI [`schemasafe` de PyPI](https://pypi.org/project/schemasafe/) y analiza datos sintéticos (procedencia `fixture`).
 - **Nunca escribe en una base de datos.**
 
 ## Probarlo en 3 pasos
@@ -39,12 +39,35 @@ jobs:
 { "engine": "mongodb", "resource": "demo", "operation": "change_type", "field": "edad", "target_type": "string" }
 ```
 
+## Analizar una exportación en producción
+
+Para usar la API pública autenticada con un archivo sintético, agrega una
+exportación JSON o JSONL de hasta 1 MiB y utiliza una credencial de una cuenta
+de SchemaSafe. La exportación no necesita acceso a ningún motor. El comentario
+incluye el impacto agregado, la procedencia y el ID del informe. Usa este
+ejemplo en un PR interno y en un repositorio donde confíes en quienes pueden
+modificar sus workflows.
+
+```yaml
+- uses: GabrielaCohailaAlvaradoE/schemasafe-action@main
+  with:
+    export-file: mongodb-ubicaciones.json
+    schemasafe-token: ${{ secrets.SCHEMASAFE_API_TOKEN }}
+```
+
+Para esta modalidad, los errores de la API se muestran en el workflow y
+terminan la ejecución. La revisión sin `export-file` conserva el flujo
+local con fixtures y las alertas críticas del CLI.
+La automatización utiliza el token de GitHub solo para publicar en el PR.
+
 ## Entradas
 
 | Entrada | Por defecto | Uso |
 | --- | --- | --- |
 | `change-file` | `schema-change.json` | Archivo con el cambio propuesto |
 | `engine`, `resource`, `operation`, `field`, `target-type` | del archivo | Reemplazan los valores del archivo |
+| `export-file` | vacío | Activa el flujo de exportación por API |
+| `schemasafe-token` | vacío | Credencial de la aplicación para ese flujo |
 | `pr-number` | el PR del evento | PR donde comentar |
 | `github-token` | `GITHUB_TOKEN` automático | No hace falta cambiarlo |
 | `dry-run` | `false` | `true` muestra el comentario en el log sin publicarlo |
